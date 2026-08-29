@@ -11,6 +11,14 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/mangoandwood/BongoCat-Chat/tree/main/cloudflare-relay)
 
+## 在线预览与版本流程
+
+每次推送到 `main` 后，GitHub Actions 会自动构建网页预览并发布到 GitHub Pages。预览地址为：
+
+<https://mangoandwood.github.io/BongoCat-Chat/>
+
+功能修改建议先提交到单独分支并创建 Pull Request，确认预览和自动检查通过后再合并。Windows 安装包请在确认预览后再创建 `v*` 标签，Release 工作流会自动构建并上传安装包。
+
 ---
 
 ## 上游项目原说明
