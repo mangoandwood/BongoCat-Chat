@@ -37,6 +37,8 @@ jobs:
         run: pnpm run build:vite
       - name: Configure Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Upload preview artifact
         uses: actions/upload-pages-artifact@v3
         with:
