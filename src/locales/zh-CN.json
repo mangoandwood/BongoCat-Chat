@@ -122,6 +122,9 @@
           "alwaysOnTop": "切换猫咪窗口是否置顶。"
         }
       },
+      "activity": {
+        "title": "使用报告"
+      },
       "about": {
         "title": "关于",
         "labels": {

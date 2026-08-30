@@ -11,6 +11,7 @@ import { useGeneralStore } from '@/stores/general'
 import { isMac } from '@/utils/platform'
 
 import About from './components/about/index.vue'
+import Activity from './components/activity/index.vue'
 import Cat from './components/cat/index.vue'
 import General from './components/general/index.vue'
 import Model from './components/model/index.vue'
@@ -47,6 +48,11 @@ const menus = computed(() => [
     label: t('pages.preference.shortcut.title'),
     icon: 'i-solar:keyboard-bold',
     component: Shortcut,
+  },
+  {
+    label: t('pages.preference.activity.title', '使用报告'),
+    icon: 'i-solar:chart-2-bold',
+    component: Activity,
   },
   {
     label: t('pages.preference.about.title'),
