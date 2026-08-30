@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { PhysicalPosition, PhysicalSize } from '@tauri-apps/api/dpi'
 import { emitTo } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, ref } from 'vue'
 
 import { useTauriListen } from '@/composables/useTauriListen'
 import { LISTEN_KEY, WINDOW_LABEL } from '@/constants'
@@ -10,43 +9,16 @@ import { LISTEN_KEY, WINDOW_LABEL } from '@/constants'
 const appWindow = getCurrentWebviewWindow()
 const draft = ref('')
 const input = ref<HTMLInputElement>()
-const measure = ref<HTMLElement>()
 const fileError = ref('')
 const settings = JSON.parse(localStorage.getItem('bongocat-chat-settings-v1') || '{}')
 const clientId = localStorage.getItem('bongocat-chat-client-id') || ''
 const mode = ref<'chat' | 'away'>('chat')
 let awayEditorTimer: number | undefined
-let autoSize = true
-let hasCentered = false
-
-async function resizeAroundCenter() {
-  if (!autoSize) return
-  const contentWidth = Math.ceil(measure.value?.getBoundingClientRect().width || 16)
-  const monitor = await appWindow.currentMonitor()
-  const scale = await appWindow.scaleFactor()
-  const screenWidth = monitor ? monitor.size.width / monitor.scaleFactor : 1200
-  const width = Math.min(screenWidth - 32, Math.max(52, contentWidth + 32))
-  const oldSize = await appWindow.outerSize()
-  const oldPosition = await appWindow.outerPosition()
-  const nextWidth = Math.round(width * scale)
-  const nextHeight = Math.round(46 * scale)
-  await appWindow.setSize(new PhysicalSize(nextWidth, nextHeight))
-  await appWindow.setPosition(new PhysicalPosition(
-    Math.round(oldPosition.x + (oldSize.width - nextWidth) / 2),
-    Math.round(oldPosition.y + (oldSize.height - nextHeight) / 2),
-  ))
-}
-
-watch(draft, () => void nextTick(resizeAroundCenter))
-
 async function forceFocus() {
   await appWindow.show()
   await appWindow.setAlwaysOnTop(true)
   await appWindow.setFocus()
-  if (!hasCentered) {
-    await appWindow.center()
-    hasCentered = true
-  }
+  await appWindow.center()
   await nextTick()
   const focusInput = () => {
     input.value?.focus({ preventScroll: true })
@@ -77,11 +49,6 @@ async function submit() {
 async function close() {
   await appWindow.hide()
   await emitTo(WINDOW_LABEL.MAIN, LISTEN_KEY.COMPOSER_CLOSED)
-}
-
-function beginManualResize() {
-  autoSize = false
-  void appWindow.startResizeDragging('SouthEast')
 }
 
 async function sendFiles(files: File[]) {
@@ -147,15 +114,6 @@ useTauriListen<string>(LISTEN_KEY.AWAY_EDITOR_OPEN, async ({ payload }) => {
     @drop.prevent="dropFiles"
     @paste="pasteFiles"
   >
-    <span
-      class="drag"
-      data-tauri-drag-region
-      title="拖动输入框"
-    >⠿</span>
-    <span
-      ref="measure"
-      class="measure"
-    >{{ draft || '字' }}</span>
     <input
       ref="input"
       v-model="draft"
@@ -164,11 +122,6 @@ useTauriListen<string>(LISTEN_KEY.AWAY_EDITOR_OPEN, async ({ payload }) => {
       maxlength="2000"
       @keydown.enter.exact.prevent="submit"
     >
-    <button
-      class="resize"
-      title="拖动调整大小"
-      @pointerdown.prevent="beginManualResize"
-    />
   </main>
 </template>
 
@@ -179,7 +132,7 @@ useTauriListen<string>(LISTEN_KEY.AWAY_EDITOR_OPEN, async ({ payload }) => {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  padding: 0;
+  padding: 6px;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -190,16 +143,16 @@ input {
   width: 100%;
   height: 100%;
   text-align: center;
-  border: 0;
-  border-radius: 0;
-  padding: 0 16px;
+  border: 1px solid #f0d7df;
+  border-radius: 16px;
+  padding: 0 18px;
   color: #3a2930;
-  background: transparent;
-  box-shadow: none;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(126 67 86 / 15%);
   outline: none;
   caret-color: #ff6f9d;
   font:
-    18px/1 'Microsoft YaHei UI',
+    16px/1.4 'Microsoft YaHei UI',
     system-ui,
     sans-serif;
   transition:
@@ -207,52 +160,8 @@ input {
     box-shadow 0.18s;
 }
 input:focus {
-  border: 0;
-  box-shadow: none;
+  border-color: #f0b5c8;
+  box-shadow: 0 8px 24px rgb(126 67 86 / 18%);
   outline: none;
-}
-.measure {
-  position: fixed;
-  visibility: hidden;
-  white-space: pre;
-  font:
-    18px/1 'Microsoft YaHei UI',
-    system-ui,
-    sans-serif;
-  pointer-events: none;
-}
-.drag {
-  position: absolute;
-  z-index: 2;
-  top: 50%;
-  left: 2px;
-  cursor: move;
-  color: #d98ca5;
-  opacity: 0;
-  transform: translateY(-50%);
-  user-select: none;
-}
-.resize {
-  position: absolute;
-  z-index: 3;
-  right: 1px;
-  bottom: 1px;
-  width: 15px;
-  height: 15px;
-  cursor: nwse-resize;
-  border: 0;
-  background: linear-gradient(
-    135deg,
-    transparent 45%,
-    #ed9db7 46% 55%,
-    transparent 56% 68%,
-    #ed9db7 69% 78%,
-    transparent 79%
-  );
-  opacity: 0;
-}
-.composer-window:hover .drag,
-.composer-window:hover .resize {
-  opacity: 0.75;
 }
 </style>
