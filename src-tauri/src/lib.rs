@@ -207,6 +207,12 @@ pub fn run() {
 
             setup::default(&app_handle, main_window.clone(), preference_window.clone());
 
+            #[cfg(debug_assertions)]
+            {
+                let _ = main_window.show();
+                let _ = main_window.center();
+            }
+
             #[cfg(target_os = "windows")]
             start_composer_hotkeys(app_handle.clone());
 
