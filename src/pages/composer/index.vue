@@ -10,6 +10,7 @@ import { LISTEN_KEY, WINDOW_LABEL } from '@/constants'
 const appWindow = getCurrentWebviewWindow()
 const draft = ref('')
 const input = ref<HTMLInputElement>()
+const measure = ref<HTMLElement>()
 const fileError = ref('')
 const settings = JSON.parse(localStorage.getItem('bongocat-chat-settings-v1') || '{}')
 const clientId = localStorage.getItem('bongocat-chat-client-id') || ''
@@ -20,13 +21,15 @@ let hasCentered = false
 
 async function resizeAroundCenter() {
   if (!autoSize) return
-  const measured = Math.ceil(Math.max(1, draft.value.length) * 18 + 52)
-  const width = Math.min(720, Math.max(88, measured))
+  const contentWidth = Math.ceil(measure.value?.getBoundingClientRect().width || 16)
+  const monitor = await appWindow.currentMonitor()
   const scale = await appWindow.scaleFactor()
+  const screenWidth = monitor ? monitor.size.width / monitor.scaleFactor : 1200
+  const width = Math.min(screenWidth - 32, Math.max(52, contentWidth + 32))
   const oldSize = await appWindow.outerSize()
   const oldPosition = await appWindow.outerPosition()
   const nextWidth = Math.round(width * scale)
-  const nextHeight = Math.round(62 * scale)
+  const nextHeight = Math.round(46 * scale)
   await appWindow.setSize(new PhysicalSize(nextWidth, nextHeight))
   await appWindow.setPosition(new PhysicalPosition(
     Math.round(oldPosition.x + (oldSize.width - nextWidth) / 2),
@@ -149,6 +152,10 @@ useTauriListen<string>(LISTEN_KEY.AWAY_EDITOR_OPEN, async ({ payload }) => {
       data-tauri-drag-region
       title="拖动输入框"
     >⠿</span>
+    <span
+      ref="measure"
+      class="measure"
+    >{{ draft || '字' }}</span>
     <input
       ref="input"
       v-model="draft"
@@ -172,7 +179,7 @@ useTauriListen<string>(LISTEN_KEY.AWAY_EDITOR_OPEN, async ({ payload }) => {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  padding: 5px;
+  padding: 0;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -183,16 +190,16 @@ input {
   width: 100%;
   height: 100%;
   text-align: center;
-  border: 2px solid #ffd0de;
-  border-radius: 22px;
-  padding: 0 28px;
+  border: 0;
+  border-radius: 0;
+  padding: 0 16px;
   color: #3a2930;
-  background: linear-gradient(145deg, #fff 0%, #fff9fb 100%);
-  box-shadow: 0 8px 24px #e98ca326;
+  background: transparent;
+  box-shadow: none;
   outline: none;
   caret-color: #ff6f9d;
   font:
-    15px/1.5 'Microsoft YaHei UI',
+    18px/1 'Microsoft YaHei UI',
     system-ui,
     sans-serif;
   transition:
@@ -204,27 +211,32 @@ input:focus {
   box-shadow: none;
   outline: none;
 }
-input:focus {
-  border: 2px solid #ffabc3;
-  box-shadow:
-    0 8px 28px #e98ca33d,
-    inset 0 0 0 3px #fff;
+.measure {
+  position: fixed;
+  visibility: hidden;
+  white-space: pre;
+  font:
+    18px/1 'Microsoft YaHei UI',
+    system-ui,
+    sans-serif;
+  pointer-events: none;
 }
 .drag {
   position: absolute;
   z-index: 2;
   top: 50%;
-  left: 10px;
+  left: 2px;
   cursor: move;
   color: #d98ca5;
+  opacity: 0;
   transform: translateY(-50%);
   user-select: none;
 }
 .resize {
   position: absolute;
   z-index: 3;
-  right: 5px;
-  bottom: 5px;
+  right: 1px;
+  bottom: 1px;
   width: 15px;
   height: 15px;
   cursor: nwse-resize;
@@ -237,5 +249,10 @@ input:focus {
     #ed9db7 69% 78%,
     transparent 79%
   );
+  opacity: 0;
+}
+.composer-window:hover .drag,
+.composer-window:hover .resize {
+  opacity: 0.75;
 }
 </style>

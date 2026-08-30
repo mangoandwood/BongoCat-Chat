@@ -17,6 +17,7 @@
     "core:window:allow-set-theme",
     "core:window:allow-set-title",
     "core:window:allow-show",
+    "core:window:allow-set-focus",
     "core:window:allow-start-resize-dragging",
     "custom-window:default",
     "os:default",
