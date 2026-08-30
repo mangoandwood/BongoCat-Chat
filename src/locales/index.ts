@@ -17,17 +17,52 @@ import viVN from './vi-VN.json'
 import zhCN from './zh-CN.json'
 import zhTW from './zh-TW.json'
 
+export const baseMessages = {
+  [LANGUAGE.ZH_CN]: zhCN,
+  [LANGUAGE.ZH_TW]: zhTW,
+  [LANGUAGE.EN_US]: enUS,
+  [LANGUAGE.VI_VN]: viVN,
+  [LANGUAGE.PT_BR]: ptBR,
+}
+
+const TEXT_OVERRIDES_KEY = 'bongocat-text-overrides-v1'
+
+function mergeMessages(base: Record<string, unknown>, overrides: Record<string, string>) {
+  const result = structuredClone(base)
+  for (const [path, value] of Object.entries(overrides)) {
+    const parts = path.split('.')
+    let target = result
+    for (const part of parts.slice(0, -1)) target = target[part] as Record<string, unknown>
+    target[parts.at(-1)!] = value
+  }
+  return result
+}
+
+export function getTextOverrides(): Record<string, Record<string, string>> {
+  try {
+    return JSON.parse(localStorage.getItem(TEXT_OVERRIDES_KEY) || '{}')
+  } catch {
+    return {}
+  }
+}
+
+export function saveTextOverrides(language: Language, overrides: Record<string, string>) {
+  const all = getTextOverrides()
+  all[language] = overrides
+  localStorage.setItem(TEXT_OVERRIDES_KEY, JSON.stringify(all))
+  i18n.global.setLocaleMessage(language, mergeMessages(baseMessages[language] as Record<string, unknown>, overrides))
+}
+
+const storedOverrides = getTextOverrides()
+
 export const i18n = createI18n({
   legacy: false,
   locale: LANGUAGE.EN_US,
   fallbackLocale: LANGUAGE.EN_US,
-  messages: {
-    [LANGUAGE.ZH_CN]: zhCN,
-    [LANGUAGE.ZH_TW]: zhTW,
-    [LANGUAGE.EN_US]: enUS,
-    [LANGUAGE.VI_VN]: viVN,
-    [LANGUAGE.PT_BR]: ptBR,
-  },
+  messages: Object.fromEntries(Object.entries(baseMessages).map(([language, messages]) => [
+    language,
+    mergeMessages(messages as Record<string, unknown>, storedOverrides[language] || {}),
+  ])),
 })
 
 export function getAntdLocale(language: Language = LANGUAGE.EN_US) {

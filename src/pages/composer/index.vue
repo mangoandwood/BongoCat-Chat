@@ -8,17 +8,17 @@ import { LISTEN_KEY, WINDOW_LABEL } from '@/constants'
 
 const appWindow = getCurrentWebviewWindow()
 const draft = ref('')
-const input = ref<HTMLTextAreaElement>()
+const input = ref<HTMLInputElement>()
 const fileError = ref('')
 const settings = JSON.parse(localStorage.getItem('bongocat-chat-settings-v1') || '{}')
 const clientId = localStorage.getItem('bongocat-chat-client-id') || ''
 const mode = ref<'chat' | 'away'>('chat')
 let awayEditorTimer: number | undefined
-
 async function forceFocus() {
   await appWindow.show()
   await appWindow.setAlwaysOnTop(true)
   await appWindow.setFocus()
+  await appWindow.center()
   await nextTick()
   const focusInput = () => {
     input.value?.focus({ preventScroll: true })
@@ -79,12 +79,6 @@ async function sendFiles(files: File[]) {
   await forceFocus()
 }
 
-async function chooseFiles(event: Event) {
-  const picker = event.target as HTMLInputElement
-  await sendFiles([...(picker.files || [])])
-  picker.value = ''
-}
-
 async function pasteFiles(event: ClipboardEvent) {
   const files = [...(event.clipboardData?.files || [])]
   if (!files.length) return
@@ -120,59 +114,54 @@ useTauriListen<string>(LISTEN_KEY.AWAY_EDITOR_OPEN, async ({ payload }) => {
     @drop.prevent="dropFiles"
     @paste="pasteFiles"
   >
-    <textarea
+    <input
       ref="input"
       v-model="draft"
       aria-label="消息输入框"
       autofocus
       maxlength="2000"
       @keydown.enter.exact.prevent="submit"
-    />
+    >
   </main>
 </template>
 
 <style scoped>
 .composer-window {
+  position: relative;
   box-sizing: border-box;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  padding: 8px;
+  padding: 6px;
   border: 0;
   background: transparent;
   box-shadow: none;
 }
-textarea {
+input {
   box-sizing: border-box;
   display: block;
   width: 100%;
   height: 100%;
-  resize: none;
-  border: 2px solid #ffd0de;
-  border-radius: 22px;
-  padding: 14px 17px;
+  text-align: center;
+  border: 1px solid #f0d7df;
+  border-radius: 16px;
+  padding: 0 18px;
   color: #3a2930;
-  background: linear-gradient(145deg, #fff 0%, #fff9fb 100%);
-  box-shadow: 0 8px 24px #e98ca326;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(126 67 86 / 15%);
   outline: none;
   caret-color: #ff6f9d;
   font:
-    15px/1.5 'Microsoft YaHei UI',
+    16px/1.4 'Microsoft YaHei UI',
     system-ui,
     sans-serif;
   transition:
     border-color 0.18s,
     box-shadow 0.18s;
 }
-textarea:focus {
-  border: 0;
-  box-shadow: none;
+input:focus {
+  border-color: #f0b5c8;
+  box-shadow: 0 8px 24px rgb(126 67 86 / 18%);
   outline: none;
-}
-textarea:focus {
-  border: 2px solid #ffabc3;
-  box-shadow:
-    0 8px 28px #e98ca33d,
-    inset 0 0 0 3px #fff;
 }
 </style>

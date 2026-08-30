@@ -13,6 +13,14 @@ use tauri_plugin_custom_window::{
 };
 use utils::fs_extra::copy_dir;
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ActiveWindowInfo {
+    process_name: String,
+    window_title: String,
+    idle_seconds: u64,
+}
+
 #[cfg(target_os = "windows")]
 use std::{ffi::c_void, sync::atomic::{AtomicBool, AtomicIsize, Ordering}, thread};
 
@@ -34,6 +42,67 @@ static VOICE_HOTKEY_HELD: AtomicBool = AtomicBool::new(false);
 unsafe extern "system" {
     fn GetForegroundWindow() -> *mut c_void;
     fn SetForegroundWindow(window: *mut c_void) -> i32;
+    fn GetWindowTextLengthW(window: *mut c_void) -> i32;
+    fn GetWindowTextW(window: *mut c_void, text: *mut u16, max_count: i32) -> i32;
+    fn GetWindowThreadProcessId(window: *mut c_void, process_id: *mut u32) -> u32;
+    fn GetLastInputInfo(info: *mut LastInputInfo) -> i32;
+}
+
+#[cfg(target_os = "windows")]
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn OpenProcess(access: u32, inherit_handle: i32, process_id: u32) -> *mut c_void;
+    fn QueryFullProcessImageNameW(process: *mut c_void, flags: u32, name: *mut u16, size: *mut u32) -> i32;
+    fn CloseHandle(object: *mut c_void) -> i32;
+    fn GetTickCount() -> u32;
+}
+
+#[cfg(target_os = "windows")]
+#[repr(C)]
+struct LastInputInfo {
+    cb_size: u32,
+    dw_time: u32,
+}
+
+#[tauri::command]
+fn get_active_window_info() -> ActiveWindowInfo {
+    #[cfg(target_os = "windows")]
+    unsafe {
+        const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+        let window = GetForegroundWindow();
+        if window.is_null() {
+            return ActiveWindowInfo { process_name: String::new(), window_title: String::new(), idle_seconds: 0 };
+        }
+
+        let title_length = GetWindowTextLengthW(window).max(0) as usize;
+        let mut title_buffer = vec![0_u16; title_length + 1];
+        let copied = GetWindowTextW(window, title_buffer.as_mut_ptr(), title_buffer.len() as i32).max(0) as usize;
+        let window_title = String::from_utf16_lossy(&title_buffer[..copied]);
+
+        let mut process_id = 0_u32;
+        GetWindowThreadProcessId(window, &mut process_id);
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id);
+        let mut process_name = String::new();
+        if !process.is_null() {
+            let mut path_buffer = vec![0_u16; 32768];
+            let mut path_length = path_buffer.len() as u32;
+            if QueryFullProcessImageNameW(process, 0, path_buffer.as_mut_ptr(), &mut path_length) != 0 {
+                let path = String::from_utf16_lossy(&path_buffer[..path_length as usize]);
+                process_name = path.rsplit(['\\', '/']).next().unwrap_or(&path).to_string();
+            }
+            let _ = CloseHandle(process);
+        }
+
+        let mut last_input = LastInputInfo { cb_size: std::mem::size_of::<LastInputInfo>() as u32, dw_time: 0 };
+        let idle_seconds = if GetLastInputInfo(&mut last_input) != 0 {
+            GetTickCount().wrapping_sub(last_input.dw_time) as u64 / 1000
+        } else { 0 };
+
+        return ActiveWindowInfo { process_name, window_title, idle_seconds };
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    ActiveWindowInfo { process_name: String::new(), window_title: String::new(), idle_seconds: 0 }
 }
 
 #[tauri::command]
@@ -138,6 +207,12 @@ pub fn run() {
 
             setup::default(&app_handle, main_window.clone(), preference_window.clone());
 
+            #[cfg(debug_assertions)]
+            {
+                let _ = main_window.show();
+                let _ = main_window.center();
+            }
+
             #[cfg(target_os = "windows")]
             start_composer_hotkeys(app_handle.clone());
 
@@ -149,7 +224,8 @@ pub fn run() {
             start_gamepad_listing,
             stop_gamepad_listing,
             remember_foreground_window,
-            restore_foreground_window
+            restore_foreground_window,
+            get_active_window_info
         ])
         .plugin(tauri_plugin_custom_window::init())
         .plugin(tauri_plugin_os::init())

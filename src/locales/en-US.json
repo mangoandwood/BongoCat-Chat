@@ -122,6 +122,9 @@
           "alwaysOnTop": "Toggle whether the cat window stays on top."
         }
       },
+      "activity": {
+        "title": "Activity"
+      },
       "about": {
         "title": "About",
         "labels": {

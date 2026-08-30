@@ -15,6 +15,7 @@ import Cat from './components/cat/index.vue'
 import General from './components/general/index.vue'
 import Model from './components/model/index.vue'
 import Shortcut from './components/shortcut/index.vue'
+import TextEditor from './components/text-editor/index.vue'
 
 useTray()
 const appStore = useAppStore()
@@ -47,6 +48,11 @@ const menus = computed(() => [
     label: t('pages.preference.shortcut.title'),
     icon: 'i-solar:keyboard-bold',
     component: Shortcut,
+  },
+  {
+    label: '文案编辑',
+    icon: 'i-solar:pen-bold',
+    component: TextEditor,
   },
   {
     label: t('pages.preference.about.title'),
