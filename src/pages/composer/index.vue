@@ -1,24 +1,49 @@
 <script setup lang="ts">
+import { PhysicalPosition, PhysicalSize } from '@tauri-apps/api/dpi'
 import { emitTo } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 
 import { useTauriListen } from '@/composables/useTauriListen'
 import { LISTEN_KEY, WINDOW_LABEL } from '@/constants'
 
 const appWindow = getCurrentWebviewWindow()
 const draft = ref('')
-const input = ref<HTMLTextAreaElement>()
+const input = ref<HTMLInputElement>()
 const fileError = ref('')
 const settings = JSON.parse(localStorage.getItem('bongocat-chat-settings-v1') || '{}')
 const clientId = localStorage.getItem('bongocat-chat-client-id') || ''
 const mode = ref<'chat' | 'away'>('chat')
 let awayEditorTimer: number | undefined
+let autoSize = true
+let hasCentered = false
+
+async function resizeAroundCenter() {
+  if (!autoSize) return
+  const measured = Math.ceil(Math.max(1, draft.value.length) * 18 + 52)
+  const width = Math.min(720, Math.max(88, measured))
+  const scale = await appWindow.scaleFactor()
+  const oldSize = await appWindow.outerSize()
+  const oldPosition = await appWindow.outerPosition()
+  const nextWidth = Math.round(width * scale)
+  const nextHeight = Math.round(62 * scale)
+  await appWindow.setSize(new PhysicalSize(nextWidth, nextHeight))
+  await appWindow.setPosition(new PhysicalPosition(
+    Math.round(oldPosition.x + (oldSize.width - nextWidth) / 2),
+    Math.round(oldPosition.y + (oldSize.height - nextHeight) / 2),
+  ))
+}
+
+watch(draft, () => void nextTick(resizeAroundCenter))
 
 async function forceFocus() {
   await appWindow.show()
   await appWindow.setAlwaysOnTop(true)
   await appWindow.setFocus()
+  if (!hasCentered) {
+    await appWindow.center()
+    hasCentered = true
+  }
   await nextTick()
   const focusInput = () => {
     input.value?.focus({ preventScroll: true })
@@ -51,6 +76,11 @@ async function close() {
   await emitTo(WINDOW_LABEL.MAIN, LISTEN_KEY.COMPOSER_CLOSED)
 }
 
+function beginManualResize() {
+  autoSize = false
+  void appWindow.startResizeDragging('SouthEast')
+}
+
 async function sendFiles(files: File[]) {
   fileError.value = ''
   for (const file of files) {
@@ -77,12 +107,6 @@ async function sendFiles(files: File[]) {
     })
   }
   await forceFocus()
-}
-
-async function chooseFiles(event: Event) {
-  const picker = event.target as HTMLInputElement
-  await sendFiles([...(picker.files || [])])
-  picker.value = ''
 }
 
 async function pasteFiles(event: ClipboardEvent) {
@@ -120,37 +144,48 @@ useTauriListen<string>(LISTEN_KEY.AWAY_EDITOR_OPEN, async ({ payload }) => {
     @drop.prevent="dropFiles"
     @paste="pasteFiles"
   >
-    <textarea
+    <span
+      class="drag"
+      data-tauri-drag-region
+      title="拖动输入框"
+    >⠿</span>
+    <input
       ref="input"
       v-model="draft"
       aria-label="消息输入框"
       autofocus
       maxlength="2000"
       @keydown.enter.exact.prevent="submit"
+    >
+    <button
+      class="resize"
+      title="拖动调整大小"
+      @pointerdown.prevent="beginManualResize"
     />
   </main>
 </template>
 
 <style scoped>
 .composer-window {
+  position: relative;
   box-sizing: border-box;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  padding: 8px;
+  padding: 5px;
   border: 0;
   background: transparent;
   box-shadow: none;
 }
-textarea {
+input {
   box-sizing: border-box;
   display: block;
   width: 100%;
   height: 100%;
-  resize: none;
+  text-align: center;
   border: 2px solid #ffd0de;
   border-radius: 22px;
-  padding: 14px 17px;
+  padding: 0 28px;
   color: #3a2930;
   background: linear-gradient(145deg, #fff 0%, #fff9fb 100%);
   box-shadow: 0 8px 24px #e98ca326;
@@ -164,15 +199,43 @@ textarea {
     border-color 0.18s,
     box-shadow 0.18s;
 }
-textarea:focus {
+input:focus {
   border: 0;
   box-shadow: none;
   outline: none;
 }
-textarea:focus {
+input:focus {
   border: 2px solid #ffabc3;
   box-shadow:
     0 8px 28px #e98ca33d,
     inset 0 0 0 3px #fff;
+}
+.drag {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 10px;
+  cursor: move;
+  color: #d98ca5;
+  transform: translateY(-50%);
+  user-select: none;
+}
+.resize {
+  position: absolute;
+  z-index: 3;
+  right: 5px;
+  bottom: 5px;
+  width: 15px;
+  height: 15px;
+  cursor: nwse-resize;
+  border: 0;
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    #ed9db7 46% 55%,
+    transparent 56% 68%,
+    #ed9db7 69% 78%,
+    transparent 79%
+  );
 }
 </style>

@@ -80,7 +80,7 @@ function appendSample(info: ActiveWindowInfo, settings: ActivitySettings) {
   const sample = {
     category: (isIdle ? 'idle' : classify(info.processName, info.windowTitle)) as ActivityCategory,
     processName: isIdle ? 'idle' : (info.processName || '未知程序'),
-    title: isIdle ? '暂离电脑' : (info.windowTitle || info.processName || '未知窗口'),
+    title: isIdle ? '暂离电脑' : (info.processName || '未知程序'),
   }
   const entries = loadActivityEntries()
   const latest = entries.at(-1)

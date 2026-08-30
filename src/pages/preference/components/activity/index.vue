@@ -38,7 +38,7 @@ const categoryTotals = computed(() => Object.entries(categoryMeta).map(([categor
 const topActivities = computed(() => {
   const totals = new Map<string, { title: string, processName: string, category: ActivityCategory, seconds: number }>()
   for (const item of dayEntries.value.filter(item => item.category !== 'idle')) {
-    const key = `${item.processName}\n${item.title}`
+    const key = item.processName
     const current = totals.get(key)
     if (current) current.seconds += item.seconds
     else totals.set(key, { title: item.title, processName: item.processName, category: item.category, seconds: item.seconds })
@@ -217,7 +217,7 @@ onBeforeUnmount(() => window.removeEventListener('bongocat-activity-updated', re
           v-if="!topActivities.length"
           class="py-10 text-center text-color-4"
         >
-          开启统计后，这里会按窗口分别统计 ChatGPT 任务、软件和游戏。
+          开启统计后，这里会统计各软件和游戏的使用时长。
         </div>
         <div
           v-for="item in topActivities"
